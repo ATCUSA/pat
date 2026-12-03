@@ -5,7 +5,14 @@
 package cmsapi
 
 import (
+	"context"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -37,5 +44,47 @@ func TestGetGatewayStatusEmbedded(t *testing.T) {
 		if gateway.Latitude == 0 && gateway.Longitude == 0 {
 			t.Error("First gateway has invalid coordinates (0,0)")
 		}
+	}
+}
+
+func TestGatewayStatusCustomURL(t *testing.T) {
+	response := `{"Gateways":[{"Callsign":"N0CALL"}]}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			t.Error(err)
+		}
+		if r.Method != "POST" || r.URL.Path != "/gateway/status.json" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		if r.Form.Has("key") {
+			t.Error("Winlink access key sent to custom URL")
+		}
+		if got := r.Form["ServiceCodes"]; !slices.Equal(got, []string{"PUBLIC", "MERCURY"}) {
+			t.Errorf("unexpected service codes: %v", got)
+		}
+		io.WriteString(w, response)
+	}))
+	defer srv.Close()
+
+	cache := filepath.Join(t.TempDir(), "rmslist.json")
+	download := func() error {
+		f, err := GetGatewayStatusCached(context.Background(), srv.URL+"/gateway/status.json", cache, true, "PUBLIC", "MERCURY")
+		if err == nil {
+			f.Close()
+		}
+		return err
+	}
+	if err := download(); err != nil {
+		t.Fatal(err)
+	}
+	// A bad response must not replace a good cache
+	for _, bad := range []string{"<html></html>", "{}"} {
+		response = bad
+		if download() == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	if b, _ := os.ReadFile(cache); string(b) != `{"Gateways":[{"Callsign":"N0CALL"}]}` {
+		t.Errorf("cache was modified: %q", b)
 	}
 }

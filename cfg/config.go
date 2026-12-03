@@ -72,6 +72,14 @@ type Config struct {
 	// List of service codes for rmslist (defaults to PUBLIC)
 	ServiceCodes []string `json:"service_codes"`
 
+	// Alternative source for the rmslist: the full URL of a server answering like
+	// api.winlink.org/gateway/status.json. Empty means Winlink.
+	//
+	// The list is cached, so use "update" (or rmslist --force-download) after changing this.
+	//
+	// Example: "https://example.org/gateway/status.json"
+	RMSListURL string `json:"rms_list_url,omitempty"`
+
 	// Default HTTP listen address (for web UI).
 	//
 	// Use ":8080" to listen on any device, port 8080.
