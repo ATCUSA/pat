@@ -153,7 +153,8 @@ type RFC1123Time struct{ time.Time }
 // mode can be any of [packet, pactor, robustpacket, allhf or anyall]. Empty is AnyAll.
 // historyHours is the number of hours of history to include (maximum: 48). If < 1, then API default is used.
 // serviceCodes defaults to "PUBLIC".
-func GetGatewayStatus(ctx context.Context, mode string, historyHours int, serviceCodes ...string) (io.ReadCloser, error) {
+// listURL overrides the Winlink endpoint if not empty.
+func GetGatewayStatus(ctx context.Context, listURL string, mode string, historyHours int, serviceCodes ...string) (io.ReadCloser, error) {
 	switch {
 	case mode == "":
 		mode = "AnyAll"
@@ -164,7 +165,10 @@ func GetGatewayStatus(ctx context.Context, mode string, historyHours int, servic
 	}
 
 	params := url.Values{"Mode": {mode}}
-	params.Set("key", AccessKey)
+	if listURL == "" {
+		listURL = RootURL + PathGatewayStatus
+		params.Set("key", AccessKey) // Issued for Winlink only, don't send it elsewhere
+	}
 	if historyHours >= 0 {
 		params.Add("HistoryHours", fmt.Sprintf("%d", historyHours))
 	}
@@ -172,7 +176,7 @@ func GetGatewayStatus(ctx context.Context, mode string, historyHours int, servic
 		params.Add("ServiceCodes", str)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", RootURL+PathGatewayStatus, strings.NewReader(params.Encode()))
+	req, err := http.NewRequestWithContext(ctx, "POST", listURL, strings.NewReader(params.Encode()))
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +190,20 @@ func GetGatewayStatus(ctx context.Context, mode string, historyHours int, servic
 		return nil, fmt.Errorf("unexpected http status '%v'", resp.Status)
 	}
 
-	return resp.Body, err
+	// Validate before the caller overwrites its cache with the response
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	var status GatewayStatus
+	if err := json.Unmarshal(body, &status); err != nil {
+		return nil, fmt.Errorf("invalid gateway status response: %w", err)
+	}
+	if status.Gateways == nil {
+		return nil, fmt.Errorf("invalid gateway status response: no gateway list")
+	}
+	return io.NopCloser(bytes.NewReader(body)), nil
 }
 
 //go:embed gateway_status.json.gz
@@ -199,7 +216,7 @@ func getGatewayStatusEmbedded() (io.ReadCloser, error) {
 // GetGatewayStatusCached fetches the gateway status list, either from a cache file or by downloading it.
 //
 // If error occurs while downloading, it will fall back to the embedded gateway status information.
-func GetGatewayStatusCached(ctx context.Context, cacheFile string, forceDownload bool, serviceCodes ...string) (io.ReadCloser, error) {
+func GetGatewayStatusCached(ctx context.Context, listURL string, cacheFile string, forceDownload bool, serviceCodes ...string) (io.ReadCloser, error) {
 	if !forceDownload {
 		file, err := os.Open(cacheFile)
 		if err == nil {
@@ -208,7 +225,7 @@ func GetGatewayStatusCached(ctx context.Context, cacheFile string, forceDownload
 	}
 
 	log.Println("Downloading latest gateway status information...")
-	fresh, err := GetGatewayStatus(ctx, "", 48, serviceCodes...)
+	fresh, err := GetGatewayStatus(ctx, listURL, "", 48, serviceCodes...)
 	if !forceDownload && err != nil {
 		// If user didn't explicitly request a forced download, fail gracefully with the embedded dataset.
 		log.Printf("Download failed: %v", err)

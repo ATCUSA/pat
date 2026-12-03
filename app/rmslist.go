@@ -118,7 +118,7 @@ func (a *App) ReadRMSList(ctx context.Context, forceDownload bool, filterFn func
 	filePath := filepath.Join(directories.DataDir(), fileName+".json")
 	debug.Printf("RMS list file is %s", filePath)
 
-	f, err := cmsapi.GetGatewayStatusCached(ctx, filePath, forceDownload, a.config.ServiceCodes...)
+	f, err := cmsapi.GetGatewayStatusCached(ctx, a.config.RMSListURL, filePath, forceDownload, a.config.ServiceCodes...)
 	if err != nil {
 		return nil, err
 	}
