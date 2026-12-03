@@ -30,7 +30,7 @@ func RMSListHandle(ctx context.Context, a *app.App, args []string) {
 	}
 
 	*mode = strings.ToLower(*mode)
-	rList, err := a.ReadRMSList(ctx, *forceDownload, func(rms app.RMS) bool {
+	rList, err := a.ReadRMSList(ctx, "", *forceDownload, func(rms app.RMS) bool {
 		switch {
 		case query != "" && !strings.HasPrefix(rms.Callsign, query):
 			return false

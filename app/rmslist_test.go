@@ -272,3 +272,25 @@ func Test_otherModems(t *testing.T) {
 		}
 	}
 }
+
+func Test_listSource(t *testing.T) {
+	atlas := AtlasListURL + "?extensions=1"
+	for _, tt := range []struct{ configured, source, url, suffix string }{
+		{"", "", "", ""},
+		{"", "atlas", AtlasListURL, "-atlas"},
+		{"", "no-atlas", "", ""},
+		{atlas, "", atlas, ""},
+		{atlas, "atlas", atlas, ""},
+		{atlas, "no-atlas", "", "-winlink"},
+		{"https://example.org/list", "no-atlas", "https://example.org/list", ""},
+		{"https://example.org/list", "atlas", AtlasListURL, "-atlas"},
+	} {
+		url, suffix, err := listSource(tt.configured, tt.source)
+		if err != nil || url != tt.url || suffix != tt.suffix {
+			t.Errorf("%+v: got %q %q %v", tt, url, suffix, err)
+		}
+	}
+	if _, _, err := listSource("", "bogus"); err == nil {
+		t.Error("expected error for unknown source")
+	}
+}

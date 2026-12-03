@@ -289,7 +289,7 @@ func (h Handler) rmslistModesHandler(w http.ResponseWriter, req *http.Request) {
 	fixed := []string{app.MethodArdop, "packet", app.MethodPactor, app.MethodVaraFM, app.MethodVaraHF, "mercury"}
 	extra := map[string]string{}
 	// Keeping nothing in the filter means no propagation predictions are calculated.
-	_, err := h.ReadRMSList(req.Context(), false, func(r app.RMS) bool {
+	_, err := h.ReadRMSList(req.Context(), req.FormValue("source"), false, func(r app.RMS) bool {
 		if f := strings.Fields(r.Modes); r.URL != nil && len(f) > 0 && !slices.ContainsFunc(fixed, r.IsMode) {
 			extra[strings.ToLower(f[0])] = f[0]
 		}
@@ -310,7 +310,7 @@ func (h Handler) rmslistHandler(w http.ResponseWriter, req *http.Request) {
 		mode             = strings.ToLower(req.FormValue("mode"))
 		prefix           = strings.ToUpper(req.FormValue("prefix"))
 	)
-	list, err := h.ReadRMSList(req.Context(), forceDownload, func(r app.RMS) bool {
+	list, err := h.ReadRMSList(req.Context(), req.FormValue("source"), forceDownload, func(r app.RMS) bool {
 		switch {
 		case r.URL == nil:
 			return false

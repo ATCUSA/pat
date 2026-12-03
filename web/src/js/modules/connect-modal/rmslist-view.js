@@ -1,4 +1,8 @@
 import $ from 'jquery';
+
+const ATLAS_URL = 'https://atlas.openrms.dev/';
+// '' = the list source from the config, until the user touches the checkbox.
+const SOURCE_KEY = 'pat_rmslist_source';
 import { PredictionPopover } from './prediction-popover';
 import { PredictionModal } from './prediction-modal';
 
@@ -15,6 +19,7 @@ class RmslistView {
   }
 
   init() {
+    this.initAtlasCheckbox();
     $('#targetFilterInput').on('input', () => this.filterRmslist());
     $('#loadmore-btn').click(() => {
       this.loadMoreItems();
@@ -40,6 +45,30 @@ class RmslistView {
     $('#rmslist-container').on('hidden.bs.collapse', () => {
       this.reset();
     });
+  }
+
+  initAtlasCheckbox() {
+    const checkbox = $('#useAtlasInput');
+    $('#useAtlasLabel').tooltip({ container: 'body', trigger: 'hover' });
+    // Keyboard users get the same tooltip.
+    checkbox.on('focus blur', (e) => $('#useAtlasLabel').tooltip(e.type === 'focus' ? 'show' : 'hide'));
+
+    const saved = localStorage.getItem(SOURCE_KEY);
+    if (saved) {
+      checkbox.prop('checked', saved === 'atlas');
+    } else {
+      $.getJSON('/api/config', (config) => {
+        checkbox.prop('checked', (config.rms_list_url || '').startsWith(ATLAS_URL));
+      });
+    }
+    checkbox.change(() => {
+      localStorage.setItem(SOURCE_KEY, checkbox.prop('checked') ? 'atlas' : 'no-atlas');
+      this.updateRmslist();
+    });
+  }
+
+  listSource() {
+    return localStorage.getItem(SOURCE_KEY) || '';
   }
 
   reset() {
@@ -87,6 +116,7 @@ class RmslistView {
       mode: $('#modeSearchSelect').val(),
       band: $('#bandSearchSelect').val(),
       'force-download': forceDownload === true,
+      source: this.listSource(),
     };
 
     $.ajax({
@@ -105,6 +135,12 @@ class RmslistView {
         this.filterRmslist();
         this.updateModeOptions();
       },
+      error: (xhr) => {
+        this.rmslistData = [];
+        this.filterRmslist();
+        const message = 'Could not get the gateway list: ' + (xhr.responseText || xhr.statusText);
+        tbody.append($('<tr>').append($('<td colspan="5" class="text-danger">').text(message)));
+      },
       complete: () => {
         $('#rmslistSpinner').hide();
         $('#updateRmslistButton').prop('disabled', false);
@@ -114,7 +150,7 @@ class RmslistView {
 
   // Add filter options for modes in the list beyond the fixed ones.
   updateModeOptions() {
-    $.getJSON('/api/rmslist/modes', (modes) => {
+    $.getJSON('/api/rmslist/modes', { source: this.listSource() }, (modes) => {
       const select = $('#modeSearchSelect');
       const selected = select.val();
       select.find('option[data-extra]').not(':selected').remove();
