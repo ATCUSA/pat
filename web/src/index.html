@@ -249,6 +249,27 @@
               <button type="button" class="btn btn-link btn-sm" id="scanClearBtn" style="padding-left: 0;">Clear list (back to a single connection)</button>
             </div>
           </div>
+          <div class="modal-footer" id="history" style="display: none;">
+            <div class="text-left">
+              <strong>Connected before</strong>
+              <button type="button" class="btn btn-link btn-sm pull-right" id="historyClearBtn">Clear history</button>
+              <div class="table-responsive" style="max-height: 200px; overflow-y: auto; clear: both;">
+                <table id="historyTable" class="table table-hover table-condensed">
+                  <thead>
+                    <tr>
+                      <th title="tick to try several in order">try</th>
+                      <th>target</th>
+                      <th>mode</th>
+                      <th>dial freq</th>
+                      <th>last connected</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
           <div class="modal-footer collapse" id="rmslist-container">
             <div class="form-group row">
               <div class="col-xs-6 col-sm-4 rms-filter-col">

@@ -197,6 +197,7 @@ func (a *App) connectURL(parent context.Context, connectStr string, url *transpo
 		return
 	}
 	result = dialConnected
+	a.recordConnect(connectStr, currFreq)
 
 	if prehookScript.File != "" {
 		log.Println("Running prehook...")

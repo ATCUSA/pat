@@ -87,7 +87,10 @@ type App struct {
 	scanMu     sync.Mutex
 	scanCancel context.CancelFunc // Set while a scan is running
 	scanStatus string             // Progress of the running scan, e.g. "2/5"
-	listenHub  *ListenerHub
+
+	historyOnce  sync.Once
+	historyStore connectHistory
+	listenHub    *ListenerHub
 
 	promptHub    *PromptHub
 	websocketHub WSHub

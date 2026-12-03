@@ -70,7 +70,7 @@ class ScanList {
     $('#scanList').toggle(this.urls.length > 0);
     // A saved list must never be dialed unannounced, so the button says what it will do.
     $('#connect_btn').text(this.urls.length ? `Connect: try ${this.urls.length} in order` : 'Connect');
-    $('#rmslist input.scan-select').each((_, box) => {
+    $('#connectModal input.scan-select').each((_, box) => {
       box.checked = this.has($(box).data('url'));
     });
   }

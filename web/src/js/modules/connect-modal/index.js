@@ -3,6 +3,7 @@ import $ from 'jquery';
 import { alert } from '../utils';
 import { RmslistView } from './rmslist-view';
 import { ScanList } from './scan-list';
+import { ConnectHistory } from './history';
 import { PromptModal } from '../prompt';
 
 class ConnectModal {
@@ -12,6 +13,7 @@ class ConnectModal {
     this.connectAliases = {};
     this.scanList = new ScanList(mycall);
     this.rmslistView = new RmslistView(this.scanList);
+    this.history = new ConnectHistory(this.scanList);
     this.preserveAliasSelection = false;
     this.promptModal = new PromptModal();
   }
@@ -21,6 +23,15 @@ class ConnectModal {
 
     $('#connect_btn').click(() => this.submit());
     this.scanList.init();
+    this.history.init((clear) => this.promptModal.showCustom({
+      message: 'Clear connection history?',
+      body: $('<p>').text('Forgets every station listed under "Connected before", for example after moving or changing radios. This cannot be undone.'),
+      buttons: [
+        { text: 'Cancel', class: 'btn-default', onClick: () => { } },
+        { text: 'Clear history', class: 'btn-danger', onClick: clear },
+      ],
+    }));
+    this.history.onRowClick = (url) => this.setConnectValues(url);
     $('#scanAddBtn').click(() => this.scanList.set(this.buildConnectURL({ preserveFreq: true }).toString(), true));
     $('#targetInput').on('input', () => this.updateScanAddButton());
     $('#connectForm input').keypress((e) => {

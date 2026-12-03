@@ -120,6 +120,7 @@ func NewHandler(app *app.App) *Handler {
 
 	r.HandleFunc("/api/reload", h.reloadHandler).Methods("POST")
 	r.HandleFunc("/api/bandwidths", h.bandwidthsHandler).Methods("GET")
+	r.HandleFunc("/api/history", h.historyHandler).Methods("GET", "DELETE")
 	r.HandleFunc("/api/connect_aliases", h.connectAliasesHandler).Methods("GET") // DEPRECATED: Use /api/config/connect_aliases.
 	r.HandleFunc("/api/new-release-check", h.newReleaseCheckHandler).Methods("GET")
 
@@ -420,6 +421,32 @@ func (h Handler) DisconnectHandler(w http.ResponseWriter, req *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 	}
 	_ = json.NewEncoder(w).Encode(struct{}{})
+}
+
+// historyHandler lists past connections, and removes one (url=) or all (all=true) of them.
+func (h Handler) historyHandler(w http.ResponseWriter, req *http.Request) {
+	if req.Method == http.MethodDelete {
+		var err error
+		switch url := req.FormValue("url"); {
+		case url != "":
+			err = h.RemoveConnectHistory(url)
+		case req.FormValue("all") == "true":
+			err = h.ClearConnectHistory()
+		default:
+			http.Error(w, "url or all=true required", http.StatusBadRequest)
+			return
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+	entries, err := h.ConnectHistory()
+	if err != nil {
+		http.Error(w, "Unable to read connection history: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(entries)
 }
 
 func (h Handler) ConnectHandler(w http.ResponseWriter, req *http.Request) {
