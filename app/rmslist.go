@@ -104,7 +104,31 @@ func (r ByDist) Less(i, j int) bool {
 	return r[i].Freq < r[j].Freq
 }
 
-func (a *App) ReadRMSList(ctx context.Context, forceDownload bool, filterFn func(rms RMS) (keep bool)) ([]RMS, error) {
+// AtlasListURL is the gateway list of openRMS Atlas (https://atlas.openrms.dev).
+const AtlasListURL = "https://atlas.openrms.dev/gateway/status.json"
+
+// listSource resolves a list source ("" for as configured, "atlas" or "no-atlas") to its URL, and
+// the suffix that keeps a source other than the configured one in its own cache file.
+func listSource(configured, source string) (listURL, cacheSuffix string, err error) {
+	switch source {
+	case "":
+		return configured, "", nil
+	case "atlas":
+		if strings.HasPrefix(configured, AtlasListURL) {
+			return configured, "", nil
+		}
+		return AtlasListURL, "-atlas", nil
+	case "no-atlas":
+		// A configured list other than Atlas stays in use; otherwise it's Winlink's.
+		if !strings.HasPrefix(configured, AtlasListURL) {
+			return configured, "", nil
+		}
+		return "", "-winlink", nil
+	}
+	return "", "", fmt.Errorf("unknown list source %q", source)
+}
+
+func (a *App) ReadRMSList(ctx context.Context, source string, forceDownload bool, filterFn func(rms RMS) (keep bool)) ([]RMS, error) {
 	me, err := a.config.Locator.Point()
 	if err != nil {
 		log.Print("Missing or Invalid Locator, will not compute distance and Azimuth")
@@ -115,10 +139,14 @@ func (a *App) ReadRMSList(ctx context.Context, forceDownload bool, filterFn func
 	if !isDefaultServiceCode {
 		fileName += "-" + strings.Join(a.config.ServiceCodes, "-")
 	}
-	filePath := filepath.Join(directories.DataDir(), fileName+".json")
+	listURL, cacheSuffix, err := listSource(a.config.RMSListURL, source)
+	if err != nil {
+		return nil, err
+	}
+	filePath := filepath.Join(directories.DataDir(), fileName+cacheSuffix+".json")
 	debug.Printf("RMS list file is %s", filePath)
 
-	f, err := cmsapi.GetGatewayStatusCached(ctx, a.config.RMSListURL, filePath, forceDownload, a.config.ServiceCodes...)
+	f, err := cmsapi.GetGatewayStatusCached(ctx, listURL, filePath, forceDownload, a.config.ServiceCodes...)
 	if err != nil {
 		return nil, err
 	}

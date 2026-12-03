@@ -87,6 +87,14 @@ func TestGatewayStatusCustomURL(t *testing.T) {
 			t.Errorf("accepted %q", bad)
 		}
 	}
+	// Without a cache, a failed download is an error, not the embedded Winlink list
+	fresh := filepath.Join(t.TempDir(), "rmslist.json")
+	if _, err := GetGatewayStatusCached(context.Background(), srv.URL+"/gateway/status.json", fresh, false, "PUBLIC", "MERCURY"); err == nil {
+		t.Error("expected an error")
+	}
+	if _, err := os.Stat(fresh); err == nil {
+		t.Error("cache written after a failed download")
+	}
 	if b, _ := os.ReadFile(cache); string(b) != `{"Gateways":[{"Callsign":"N0CALL"}]}` {
 		t.Errorf("cache was modified: %q", b)
 	}

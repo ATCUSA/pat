@@ -221,7 +221,8 @@ func getGatewayStatusEmbedded() (io.ReadCloser, error) {
 
 // GetGatewayStatusCached fetches the gateway status list, either from a cache file or by downloading it.
 //
-// If error occurs while downloading, it will fall back to the embedded gateway status information.
+// If error occurs while downloading from Winlink, it will fall back to the embedded gateway status
+// information. Other sources (listURL) return the error, so Winlink's data isn't passed off as theirs.
 func GetGatewayStatusCached(ctx context.Context, listURL string, cacheFile string, forceDownload bool, serviceCodes ...string) (io.ReadCloser, error) {
 	if !forceDownload {
 		file, err := os.Open(cacheFile)
@@ -232,7 +233,7 @@ func GetGatewayStatusCached(ctx context.Context, listURL string, cacheFile strin
 
 	log.Println("Downloading latest gateway status information...")
 	fresh, err := GetGatewayStatus(ctx, listURL, "", 48, serviceCodes...)
-	if !forceDownload && err != nil {
+	if !forceDownload && err != nil && listURL == "" {
 		// If user didn't explicitly request a forced download, fail gracefully with the embedded dataset.
 		log.Printf("Download failed: %v", err)
 		log.Println("Loading embedded gateway status information")
