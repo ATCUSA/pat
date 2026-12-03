@@ -56,6 +56,9 @@ func TestGatewayStatusCustomURL(t *testing.T) {
 		if r.Method != "POST" || r.URL.Path != "/gateway/status.json" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 		}
+		if r.Form.Get("extensions") != "1" {
+			t.Error("extensions not requested from custom URL")
+		}
 		if r.Form.Has("key") {
 			t.Error("Winlink access key sent to custom URL")
 		}

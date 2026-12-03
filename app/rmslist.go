@@ -137,6 +137,7 @@ func (a *App) ReadRMSList(ctx context.Context, forceDownload bool, filterFn func
 					gw.Callsign, Frequency(channel.Frequency), channel.SupportedModes, channel.ServiceCode)
 				continue
 			}
+			modes = atlasModeLabel(channel, modes)
 			r := RMS{
 				Callsign:   gw.Callsign,
 				Gridsquare: channel.Gridsquare,
@@ -244,6 +245,34 @@ func dialFrequency(gc cmsapi.GatewayChannel) Frequency {
 	return Frequency(gc.Frequency).Dial(gc.SupportedModes)
 }
 
+// atlasModeLabel refines the label with what an Atlas list states about the channel: Data2G's 1200 Hz
+// cap, which SupportedModes cannot express, and modems that upstream's table does not know yet.
+func atlasModeLabel(gc cmsapi.GatewayChannel, modes string) string {
+	o := gc.OpenRMS
+	if o == nil || o.Modem == "" {
+		return modes
+	}
+	if isData2G1200(gc) {
+		return "Data2G 1200"
+	}
+	upper := strings.ToUpper(modes)
+	_, known := experimentalModeMapping(gc.ServiceCode)
+	if known || o.Modem == "other" || strings.HasPrefix(o.Modem, "vara-") ||
+		!strings.HasPrefix(upper, "VARA") || strings.HasPrefix(upper, "VARA FM") {
+		return modes
+	}
+	name := o.Modem
+	if m, ok := experimentalModeMapping(o.Modem); ok {
+		name = m.displayName
+	}
+	return name + modes[4:]
+}
+
+// Data2G's 1200 Hz cap has no VARA equivalent, so SupportedModes cannot express it.
+func isData2G1200(gc cmsapi.GatewayChannel) bool {
+	return gc.OpenRMS != nil && gc.OpenRMS.Modem == "data2g" && gc.OpenRMS.Variant == "1200"
+}
+
 func toURL(gc cmsapi.GatewayChannel, targetCall string) *url.URL {
 	freq := dialFrequency(gc)
 	chURL, _ := url.Parse(fmt.Sprintf("%s:///%s?freq=%v", toTransport(gc), targetCall, freq.KHz()))
@@ -273,6 +302,9 @@ func addBandwidth(gc cmsapi.GatewayChannel, chURL *url.URL) {
 		} else {
 			bw = "2300"
 		}
+	}
+	if isData2G1200(gc) && modeF[0] == "VARA" {
+		bw = "1200"
 	}
 	if bw != "" {
 		v := chURL.Query()

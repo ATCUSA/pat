@@ -103,11 +103,28 @@ class RmslistView {
         this.rmslistData = data;
         this.itemsShown = 0;
         this.filterRmslist();
+        this.updateModeOptions();
       },
       complete: () => {
         $('#rmslistSpinner').hide();
         $('#updateRmslistButton').prop('disabled', false);
       },
+    });
+  }
+
+  // Add filter options for modes in the list beyond the fixed ones.
+  updateModeOptions() {
+    $.getJSON('/api/rmslist/modes', (modes) => {
+      const select = $('#modeSearchSelect');
+      const selected = select.val();
+      select.find('option[data-extra]').not(':selected').remove();
+      (modes || []).forEach((mode) => {
+        const value = mode.toLowerCase();
+        if (select.find('option').filter((_, o) => o.value === value).length === 0) {
+          select.find('optgroup').append($('<option data-extra>').val(value).text(mode));
+        }
+      });
+      select.val(selected).selectpicker('refresh');
     });
   }
 

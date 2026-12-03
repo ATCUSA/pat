@@ -243,3 +243,32 @@ func parseURL(str string) *url.URL {
 	parse, _ := url.Parse(str)
 	return parse
 }
+
+func Test_otherModems(t *testing.T) {
+	data2g1200 := &struct{ Modem, Variant string }{"data2g", "1200"}
+	for _, tt := range []struct {
+		channel   cmsapi.GatewayChannel
+		label, bw string
+	}{
+		{cmsapi.GatewayChannel{SupportedModes: "VARA", ServiceCode: "PUBLIC"}, "VARA", "2300"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA 500", ServiceCode: "MERCURY"}, "Mercury 500", "500"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA FM", ServiceCode: "MERCURY"}, "", ""}, // omitted by upstream's table
+		{cmsapi.GatewayChannel{SupportedModes: "VARA", ServiceCode: "DATA2G"}, "Data2G", "2300"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA", ServiceCode: "DATA2G", OpenRMS: data2g1200}, "Data2G 1200", "1200"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA 2750", ServiceCode: "xara"}, "VARA 2750", "2750"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA FM WIDE", ServiceCode: "XARA"}, "VARA FM WIDE", ""},
+		{cmsapi.GatewayChannel{SupportedModes: "ARDOP 2000", ServiceCode: "DATA2G"}, "", ""}, // omitted by upstream's table
+		{cmsapi.GatewayChannel{SupportedModes: "VARA", ServiceCode: "MARS"}, "VARA", "2300"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA", ServiceCode: "MARS", OpenRMS: &struct{ Modem, Variant string }{"data2g", "2400"}}, "Data2G", "2300"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA 500", ServiceCode: "NEWCODE", OpenRMS: &struct{ Modem, Variant string }{"newmodem", ""}}, "newmodem 500", "500"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA", ServiceCode: "PUBLIC", OpenRMS: &struct{ Modem, Variant string }{"vara-hf", "2300"}}, "VARA", "2300"},
+	} {
+		label, bw := "", ""
+		if m, ok := rewriteExperimentalMode(tt.channel.ServiceCode, tt.channel.SupportedModes); ok {
+			label, bw = atlasModeLabel(tt.channel, m), toURL(tt.channel, "N0CALL").Query().Get("bw")
+		}
+		if label != tt.label || bw != tt.bw {
+			t.Errorf("%+v: got %q bw=%q, want %q bw=%q", tt.channel, label, bw, tt.label, tt.bw)
+		}
+	}
+}

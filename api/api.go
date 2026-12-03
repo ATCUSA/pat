@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -111,6 +112,7 @@ func NewHandler(app *app.App) *Handler {
 	r.HandleFunc("/api/coords_to_locator", h.coordsToLocatorHandler).Methods("POST")
 	r.HandleFunc("/api/qsy", h.qsyHandler).Methods("POST")
 	r.HandleFunc("/api/rmslist", h.rmslistHandler).Methods("GET")
+	r.HandleFunc("/api/rmslist/modes", h.rmslistModesHandler).Methods("GET")
 
 	r.HandleFunc("/api/config", h.configHandler).Methods("GET", "PUT")
 	r.HandleFunc("/api/config/connect_aliases", h.connectAliasesHandler).Methods("GET")
@@ -279,6 +281,26 @@ func (h Handler) bandwidthsHandler(w http.ResponseWriter, req *http.Request) {
 		}
 	}
 	_ = json.NewEncoder(w).Encode(resp)
+}
+
+// rmslistModesHandler returns the modes in the cached list that the web UI's fixed
+// mode filter options don't cover.
+func (h Handler) rmslistModesHandler(w http.ResponseWriter, req *http.Request) {
+	fixed := []string{app.MethodArdop, "packet", app.MethodPactor, app.MethodVaraFM, app.MethodVaraHF, "mercury"}
+	extra := map[string]string{}
+	// Keeping nothing in the filter means no propagation predictions are calculated.
+	_, err := h.ReadRMSList(req.Context(), false, func(r app.RMS) bool {
+		if f := strings.Fields(r.Modes); r.URL != nil && len(f) > 0 && !slices.ContainsFunc(fixed, r.IsMode) {
+			extra[strings.ToLower(f[0])] = f[0]
+		}
+		return false
+	})
+	if err != nil {
+		log.Println(err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	json.NewEncoder(w).Encode(slices.Sorted(maps.Values(extra)))
 }
 
 func (h Handler) rmslistHandler(w http.ResponseWriter, req *http.Request) {

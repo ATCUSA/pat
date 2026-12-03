@@ -479,7 +479,12 @@ class ConnectModal {
         if (selected === undefined) {
           selected = data.default;
         }
-        data.bandwidths.forEach((bw) => {
+        // BW1200 is Data2G only: offer it just when the selected URL asks for it.
+        const bandwidths = [...data.bandwidths];
+        if (transport === 'varahf' && selected === '1200') {
+          bandwidths.splice(1, 0, '1200');
+        }
+        bandwidths.forEach((bw) => {
           const option = $(`<option value="${bw}">${bw}</option>`);
           option.prop('selected', bw === selected);
           select.append(option);
