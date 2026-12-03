@@ -34,10 +34,16 @@ import (
 func hasSSID(str string) bool { return strings.Contains(str, "-") }
 
 func (a *App) Connect(connectStr string) (success bool) {
+	_, success = a.connect(context.Background(), connectStr)
+	return success
+}
+
+// connect makes one attempt. Cancelling parent aborts it before or while dialing.
+func (a *App) connect(parent context.Context, connectStr string) (result connectResult, success bool) {
 	if connectStr == "" {
-		return false
+		return
 	} else if aliased, ok := a.config.ConnectAliases[connectStr]; ok {
-		return a.Connect(aliased)
+		return a.connect(parent, aliased)
 	}
 
 	// Replace placeholders
@@ -45,7 +51,7 @@ func (a *App) Connect(connectStr string) (success bool) {
 
 	// Prompt if Winlink account is unconfirmed
 	if confirmed := a.promptUnconfirmedAccount(); !confirmed {
-		return false
+		return
 	}
 
 	// Hack around bug in frontend which may occur if the status updates too quickly.
@@ -57,7 +63,7 @@ func (a *App) Connect(connectStr string) (success bool) {
 	url, err := transport.ParseURL(connectStr)
 	if err != nil {
 		log.Println(err)
-		return false
+		return
 	}
 
 	// TODO: Remove after some release cycles (2023-05-21)
@@ -170,7 +176,7 @@ func (a *App) Connect(connectStr string) (success bool) {
 		currFreq = Frequency(f)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(parent)
 	a.dialCancelFunc = func() { a.dialing = nil; cancel() }
 	defer a.dialCancelFunc()
 
@@ -190,6 +196,12 @@ func (a *App) Connect(connectStr string) (success bool) {
 		}
 	}
 
+	// Some modems would still call if handed a cancelled context (e.g. aborted during QSY).
+	if ctx.Err() != nil {
+		log.Printf("Connect cancelled")
+		return dialCancelled, false
+	}
+
 	log.Printf("Connecting to %s (%s)...", url.Target, url.Scheme)
 	conn, err := transport.DialURLContext(ctx, url)
 
@@ -200,13 +212,14 @@ func (a *App) Connect(connectStr string) (success bool) {
 	a.eventLog.LogConn("connect "+connectStr, currFreq, conn, err)
 
 	switch {
-	case errors.Is(err, context.Canceled):
+	case errors.Is(err, context.Canceled), err != nil && ctx.Err() != nil:
 		log.Printf("Connect cancelled")
-		return
+		return dialCancelled, false
 	case err != nil:
 		log.Printf("Unable to establish connection to remote: %s", err)
 		return
 	}
+	result = dialConnected
 
 	if prehookScript.File != "" {
 		log.Println("Running prehook...")

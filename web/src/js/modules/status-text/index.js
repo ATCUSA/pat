@@ -27,8 +27,8 @@ class StatusText {
       });
     };
 
-    if (data.dialing) {
-      st.append('Dialing... ');
+    if (data.dialing || (data.scan && !data.connected)) {
+      st.append(data.scan ? `Scanning ${data.scan}... ` : 'Dialing... ');
       st.click(onDisconnect);
       st.attr('title', 'Click to abort').tooltip('fixTitle').tooltip('show');
     } else if (data.connected) {

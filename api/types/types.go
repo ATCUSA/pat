@@ -5,6 +5,7 @@ type Status struct {
 	ActiveListeners []string `json:"active_listeners"`
 	Connected       bool     `json:"connected"`
 	Dialing         bool     `json:"dialing"`
+	Scan            string   `json:"scan,omitempty"` // Progress of a running scan, e.g. "2/5"
 	RemoteAddr      string   `json:"remote_addr"`
 	HTTPClients     []string `json:"http_clients"`
 	ConfigHash      string   `json:"config_hash"`
