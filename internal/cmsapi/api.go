@@ -144,6 +144,10 @@ type GatewayChannel struct {
 	Mode           int
 	Gridsquare     string
 	Antenna        string
+
+	// Optional extension sent by some alternative list servers (see Config.RMSListURL):
+	// the real modem and speed, where SupportedModes only says how to dial it.
+	OpenRMS *struct{ Modem, Variant string } `json:",omitempty"`
 }
 
 type RFC1123Time struct{ time.Time }
@@ -168,6 +172,8 @@ func GetGatewayStatus(ctx context.Context, listURL string, mode string, historyH
 	if listURL == "" {
 		listURL = RootURL + PathGatewayStatus
 		params.Set("key", AccessKey) // Issued for Winlink only, don't send it elsewhere
+	} else {
+		params.Set("extensions", "1") // Ask for GatewayChannel.OpenRMS; other servers ignore it
 	}
 	if historyHours >= 0 {
 		params.Add("HistoryHours", fmt.Sprintf("%d", historyHours))

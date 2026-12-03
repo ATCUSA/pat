@@ -179,3 +179,29 @@ func parseURL(str string) *url.URL {
 	parse, _ := url.Parse(str)
 	return parse
 }
+
+func Test_otherModems(t *testing.T) {
+	data2g1200 := &struct{ Modem, Variant string }{"data2g", "1200"}
+	for _, tt := range []struct {
+		channel   cmsapi.GatewayChannel
+		label, bw string
+	}{
+		{cmsapi.GatewayChannel{SupportedModes: "VARA", ServiceCode: "PUBLIC"}, "VARA", "2300"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA 500", ServiceCode: "MERCURY"}, "Mercury 500", "500"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA FM", ServiceCode: "MERCURY"}, "VARA FM", ""},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA", ServiceCode: "DATA2G"}, "Data2G", "2300"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA", ServiceCode: "DATA2G", OpenRMS: data2g1200}, "Data2G 1200", "1200"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA 2750", ServiceCode: "xara"}, "XARA 2750", "2750"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA FM WIDE", ServiceCode: "XARA"}, "XARA FM WIDE", ""},
+		{cmsapi.GatewayChannel{SupportedModes: "ARDOP 2000", ServiceCode: "DATA2G"}, "ARDOP 2000", "2000MAX"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA", ServiceCode: "MARS"}, "VARA", "2300"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA", ServiceCode: "MARS", OpenRMS: &struct{ Modem, Variant string }{"data2g", "2400"}}, "Data2G", "2300"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA 500", ServiceCode: "NEWCODE", OpenRMS: &struct{ Modem, Variant string }{"newmodem", ""}}, "newmodem 500", "500"},
+		{cmsapi.GatewayChannel{SupportedModes: "VARA", ServiceCode: "PUBLIC", OpenRMS: &struct{ Modem, Variant string }{"vara-hf", "2300"}}, "VARA", "2300"},
+	} {
+		label, bw := modeLabel(tt.channel), toURL(tt.channel, "N0CALL").Query().Get("bw")
+		if label != tt.label || bw != tt.bw {
+			t.Errorf("%+v: got %q bw=%q, want %q bw=%q", tt.channel, label, bw, tt.label, tt.bw)
+		}
+	}
+}

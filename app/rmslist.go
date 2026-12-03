@@ -128,27 +128,13 @@ func (a *App) ReadRMSList(ctx context.Context, forceDownload bool, filterFn func
 		return nil, err
 	}
 
-	// Mercury gateways report as VARA transport with a MERCURY service code.
-	// Surface them as their own mode in the RMS list so they can be told apart
-	// from genuine VARA gateways.
-	isMercury := func(serviceCode, modes string) bool {
-		modes = strings.ToUpper(modes)
-		return strings.EqualFold(serviceCode, "MERCURY") &&
-			strings.HasPrefix(modes, "VARA") &&
-			!strings.HasPrefix(modes, "VARA FM")
-	}
-
 	slice := []RMS{}
 	for _, gw := range status.Gateways {
 		for _, channel := range gw.Channels {
-			modes := channel.SupportedModes
-			if isMercury(channel.ServiceCode, modes) {
-				modes = "Mercury" + modes[4:]
-			}
 			r := RMS{
 				Callsign:   gw.Callsign,
 				Gridsquare: channel.Gridsquare,
-				Modes:      modes,
+				Modes:      modeLabel(channel),
 				Freq:       Frequency(channel.Frequency),
 				Dial:       Frequency(channel.Frequency).Dial(channel.SupportedModes),
 			}
@@ -243,6 +229,35 @@ func getSSN(ctx context.Context, now time.Time) (int, error) {
 	return int(p.PredictedSSN), fmt.Errorf("failed to find SSN prediction for current month. Using %.0f (%s)", p.PredictedSSN, p.TimeTag)
 }
 
+// Modems that are dialed through the VARA host protocol, by the service code they list under.
+var varaHostModems = map[string]string{"MERCURY": "Mercury", "DATA2G": "Data2G", "XARA": "XARA"}
+
+// modeLabel is SupportedModes, except that other modems posing as VARA are named, so they can be
+// told apart from genuine VARA gateways.
+func modeLabel(gc cmsapi.GatewayChannel) string {
+	modes := gc.SupportedModes
+	upper := strings.ToUpper(modes)
+	name := varaHostModems[strings.ToUpper(gc.ServiceCode)]
+	// A server that states the modem beats guessing from the service code, and covers modems not listed above.
+	if o := gc.OpenRMS; o != nil && o.Modem != "" && o.Modem != "other" && !strings.HasPrefix(o.Modem, "vara-") {
+		if name = varaHostModems[strings.ToUpper(o.Modem)]; name == "" {
+			name = o.Modem
+		}
+	}
+	if name == "" || !strings.HasPrefix(upper, "VARA") || (name == "Mercury" && strings.HasPrefix(upper, "VARA FM")) {
+		return modes
+	}
+	if isData2G1200(gc) {
+		return name + " 1200"
+	}
+	return name + modes[4:]
+}
+
+// Data2G's 1200 Hz cap has no VARA equivalent, so SupportedModes cannot express it.
+func isData2G1200(gc cmsapi.GatewayChannel) bool {
+	return gc.OpenRMS != nil && gc.OpenRMS.Modem == "data2g" && gc.OpenRMS.Variant == "1200"
+}
+
 func toURL(gc cmsapi.GatewayChannel, targetCall string) *url.URL {
 	freq := Frequency(gc.Frequency).Dial(gc.SupportedModes)
 	chURL, _ := url.Parse(fmt.Sprintf("%s:///%s?freq=%v", toTransport(gc), targetCall, freq.KHz()))
@@ -273,6 +288,9 @@ func addBandwidth(gc cmsapi.GatewayChannel, chURL *url.URL) {
 				bw = "2300"
 			}
 		}
+	}
+	if isData2G1200(gc) && modeF[0] == "VARA" {
+		bw = "1200"
 	}
 	if bw != "" {
 		v := chURL.Query()
