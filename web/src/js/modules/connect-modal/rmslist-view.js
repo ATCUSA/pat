@@ -7,7 +7,8 @@ import { PredictionPopover } from './prediction-popover';
 import { PredictionModal } from './prediction-modal';
 
 class RmslistView {
-  constructor() {
+  constructor(scanList) {
+    this.scanList = scanList;
     this.predictionPopover = new PredictionPopover();
     this.predictionModal = new PredictionModal();
     this.rmslistData = [];
@@ -139,7 +140,7 @@ class RmslistView {
         this.rmslistData = [];
         this.filterRmslist();
         const message = 'Could not get the gateway list: ' + (xhr.responseText || xhr.statusText);
-        tbody.append($('<tr>').append($('<td colspan="5" class="text-danger">').text(message)));
+        tbody.append($('<tr>').append($('<td colspan="6" class="text-danger">').text(message)));
       },
       complete: () => {
         $('#rmslistSpinner').hide();
@@ -209,7 +210,17 @@ class RmslistView {
     let tbody = $('#rmslist tbody');
 
     data.forEach((rms) => {
+      // Ticking must not select the row, which would tune the radio.
+      const scanCell = $('<td>').click((e) => e.stopPropagation());
+      if (rms.url) {
+        scanCell.append($('<input type="checkbox" class="scan-select">')
+          .attr('aria-label', `Add ${rms.callsign} ${rms.modes} ${rms.dial.desc} to the stations to try`)
+          .data('url', rms.url)
+          .prop('checked', this.scanList.has(rms.url))
+          .change((e) => this.scanList.set(rms.url, e.target.checked)));
+      }
       let tr = $('<tr>')
+        .append(scanCell)
         .append($('<td class="text-left">').text(rms.callsign))
         .append($('<td class="text-left">').text(rms.distance.toFixed(0) + ' km'))
         .append($('<td class="text-left">').text(rms.modes))

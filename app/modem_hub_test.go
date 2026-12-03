@@ -293,7 +293,7 @@ func TestConnectDialsAcquiredModem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.connectURL("test:///LA1B", url) {
+	if _, ok := a.connectURL(context.Background(), "test:///LA1B", url); ok {
 		t.Fatal("connect succeeded despite failing dial")
 	}
 	m := o.last.Load()
@@ -325,7 +325,7 @@ func TestConnectEarlyReturnClearsDialingStatus(t *testing.T) {
 	a.websocketHub = ws
 
 	url, _ := transport.ParseURL("test:///LA1B")
-	a.connectURL("test:///LA1B", url)
+	a.connectURL(context.Background(), "test:///LA1B", url)
 	if ws.dialing {
 		t.Error("web gui last told dialing after failed acquire")
 	}

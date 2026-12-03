@@ -251,6 +251,11 @@ func (a *App) sessionExchange(conn net.Conn, targetCall string, master bool) err
 }
 
 func (a *App) AbortActiveConnection(dirty bool) (ok bool) {
+	// Aborting stops a scan too. Unless already connected, that also cancels the current attempt.
+	if scanning := a.stopScan(); scanning && !dirty && a.exchangeConn == nil {
+		log.Println("Got abort signal, stopping scan...")
+		return true
+	}
 	switch {
 	case dirty:
 		// This mean we've already tried to abort, but the connection is still active.

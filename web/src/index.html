@@ -239,6 +239,15 @@
             </button>
             <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
             <button type="button" class="btn btn-primary" id="connect_btn">Connect</button>
+            <div class="text-left" style="clear: both;">
+              <button type="button" class="btn btn-link btn-sm" id="scanAddBtn" style="padding-left: 0;">+ Add the settings above to a list of stations to try</button>
+            </div>
+            <div id="scanList" class="text-left" style="display: none;">
+              <strong>Connect will try these in order</strong>
+              <span class="text-muted">and stop at the first that answers. The form above is not used.</span>
+              <ol id="scanListItems" style="word-break: break-all;"></ol>
+              <button type="button" class="btn btn-link btn-sm" id="scanClearBtn" style="padding-left: 0;">Clear list (back to a single connection)</button>
+            </div>
           </div>
           <div class="modal-footer collapse" id="rmslist-container">
             <div class="form-group row">
@@ -297,10 +306,12 @@
                 </label>
               </div>
             </div>
+            <p class="text-left text-muted">Click a row to fill in one station, or tick several to try them in order. Then press Connect.</p>
             <div class="table-responsive rms-table-container">
               <table id="rmslist" class="table table-hover table-condensed">
                 <thead>
                   <tr>
+                    <th title="tick to try several in order">try</th>
                     <th>target</th>
                     <th>distance</th>
                     <th>mode</th>

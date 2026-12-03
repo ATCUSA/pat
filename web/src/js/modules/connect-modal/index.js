@@ -2,6 +2,7 @@ import URI from 'urijs';
 import $ from 'jquery';
 import { alert } from '../utils';
 import { RmslistView } from './rmslist-view';
+import { ScanList } from './scan-list';
 import { PromptModal } from '../prompt';
 
 class ConnectModal {
@@ -9,7 +10,8 @@ class ConnectModal {
     this.mycall = mycall;
     this.initialized = false;
     this.connectAliases = {};
-    this.rmslistView = new RmslistView();
+    this.scanList = new ScanList(mycall);
+    this.rmslistView = new RmslistView(this.scanList);
     this.preserveAliasSelection = false;
     this.promptModal = new PromptModal();
   }
@@ -17,10 +19,13 @@ class ConnectModal {
   init() {
     this.promptModal.init();
 
-    $('#connect_btn').click(() => this.connect());
+    $('#connect_btn').click(() => this.submit());
+    this.scanList.init();
+    $('#scanAddBtn').click(() => this.scanList.set(this.buildConnectURL({ preserveFreq: true }).toString(), true));
+    $('#targetInput').on('input', () => this.updateScanAddButton());
     $('#connectForm input').keypress((e) => {
       if (e.which == 13) {
-        this.connect();
+        this.submit();
         return false;
       }
     });
@@ -84,6 +89,7 @@ class ConnectModal {
       this.setConnectValues(url);
     }
     this.refreshExtraInputGroups();
+    this.updateScanAddButton();
     this.initialized = true;
 
     this.updateConnectAliases();
@@ -231,8 +237,13 @@ class ConnectModal {
     this.onConnectInputChange();
   }
 
+  updateScanAddButton() {
+    $('#scanAddBtn').prop('disabled', $('#transportSelect').val() !== 'telnet' && !$('#targetInput').val());
+  }
+
   onConnectInputChange() {
     this.setConnectURL(this.buildConnectURL());
+    this.updateScanAddButton();
 
     // Clear alias selection when user modifies inputs (unless we want to preserve it)
     if (!this.preserveAliasSelection) {
@@ -585,6 +596,60 @@ class ConnectModal {
 
   toggle() {
     $('#connectModal').modal('toggle');
+  }
+
+  // The Connect button: the ticked list if there is one, otherwise the form.
+  submit() {
+    if (this.scanList.urls.length > 0) {
+      this.confirmScan([...this.scanList.urls]);
+      return;
+    }
+    const url = URI(this.getConnectURL());
+    if (url.protocol() !== 'telnet' && !url.path().replace(/\//g, '')) {
+      this.notice('Nothing to connect to', 'Enter a target, or open the RMS list and click a station (or tick several).');
+      return;
+    }
+    this.connect();
+  }
+
+  notice(title, text) {
+    this.promptModal.showCustom({
+      message: title,
+      body: $('<p>').text(text),
+      buttons: [{ text: 'OK', class: 'btn-primary', onClick: () => { } }],
+    });
+  }
+
+  // Scanning across bands moves the radio without anyone checking the antenna, so ask first.
+  confirmScan(urls) {
+    const bands = this.scanList.bands(urls);
+    if (bands.length < 2) {
+      this.scan(urls);
+      return;
+    }
+    this.promptModal.showCustom({
+      message: `This list changes bands: ${bands.join(', ')}`,
+      body: $('<p>').text('Pat does not tune your antenna or check SWR. Make sure your antenna system can transmit on every one of these bands (an automatic tuner, or an antenna that covers them) before you continue.'),
+      buttons: [
+        { text: 'Cancel', class: 'btn-default', onClick: () => { } },
+        { text: 'Connect', class: 'btn-warning', onClick: () => this.scan(urls) },
+      ],
+    });
+  }
+
+  scan(urls) {
+    $('#connectModal').modal('hide');
+    $.post('/api/connect?' + $.param({ url: urls, scan: true }, true), {}, (data) => {
+      if (data.NumReceived == 0) {
+        window.setTimeout(() => alert('No new messages.'), 1000);
+      }
+    }, 'json').fail((xhr) => {
+      if (xhr.status === 400) {
+        this.notice('Could not try the list', xhr.responseText.trim());
+        return;
+      }
+      alert('No session completed. See the log for details.');
+    });
   }
 
   connect(evt) {

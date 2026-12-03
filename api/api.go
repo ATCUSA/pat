@@ -427,7 +427,18 @@ func (h Handler) ConnectHandler(w http.ResponseWriter, req *http.Request) {
 
 	nMsgs := h.Mailbox().InboxCount()
 
-	if success := h.Connect(connectStr); !success {
+	// A scan list (several urls, or scan=true) is tried in order until one connects.
+	var success bool
+	if urls := req.Form["url"]; len(urls) > 1 || req.Form.Get("scan") == "true" {
+		var err error
+		if success, err = h.ConnectScan(urls); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	} else {
+		success = h.Connect(connectStr)
+	}
+	if !success {
 		http.Error(w, "Session failure", http.StatusInternalServerError)
 		return
 	}

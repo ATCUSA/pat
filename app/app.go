@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/la5nta/pat/api/types"
@@ -82,7 +83,11 @@ type App struct {
 	exchangeConn   net.Conn       // Pointer to the active session connection (exchange)
 	dialing        *transport.URL // The connect URL currently being dialed (if any)
 	dialCancelFunc func()         // Context cancellation function for aborting while dialing.
-	listenHub      *ListenerHub
+
+	scanMu     sync.Mutex
+	scanCancel context.CancelFunc // Set while a scan is running
+	scanStatus string             // Progress of the running scan, e.g. "2/5"
+	listenHub  *ListenerHub
 
 	promptHub    *PromptHub
 	websocketHub WSHub
@@ -360,6 +365,7 @@ func (a *App) GetStatus() types.Status {
 	status := types.Status{
 		ActiveListeners: a.ActiveListeners(),
 		Dialing:         a.dialing != nil,
+		Scan:            a.getScanStatus(),
 		Connected:       a.exchangeConn != nil,
 		HTTPClients:     a.websocketHub.ClientAddrs(),
 		ConfigHash:      configHash(a.config),
